@@ -6,9 +6,9 @@ Control a **Unitree Go2 robot dog** (quadruped) from your laptop keyboard over W
 
 ![How it works: a single key (2) is checked against the safety mode and sent over Wi-Fi as a virtual R1+B press, so the Go2 sits down; a sequence (2 4 6 l ll) runs Sit Down, an automatic stand-up, Shake Hands, Love, light on and light off](docs/how_it_works.png)
 
-Actions are sent as *virtual remote-control button presses* (the `rt/wirelesscontroller` WebRTC topic). This is the same message the Unitree app sends when a remote is used, so it needs no jailbreak and no SDK/EDU access. Connection is handled by [unitree_webrtc_connect](https://github.com/legion1581/unitree_webrtc_connect). The controller message format comes from [legion1581/unitree_ui – remote-control.md](https://github.com/legion1581/unitree_ui/blob/main/docs/remote-control.md).
+Actions are sent as *virtual remote-control button presses* (the `rt/wirelesscontroller` WebRTC topic) or, for actions without a button combo, as *Sport API requests* (`rt/api/sport/request`). This is the same message the Unitree app sends when a remote is used, so it needs no jailbreak and no SDK/EDU access. Connection is handled by [unitree_webrtc_connect](https://github.com/legion1581/unitree_webrtc_connect). The controller message format comes from [legion1581/unitree_ui – remote-control.md](https://github.com/legion1581/unitree_ui/blob/main/docs/remote-control.md).
 
-> **Tested on:** Go2 Air, firmware < 1.1.12, macOS, over the local Wi-Fi network (STA mode). Other models and firmware versions are untested. Firmware ≥ 1.1.15 needs a per-device AES key (see the library README).
+> **Tested on:** Go2 Air, firmware V1.1.11, macOS, over the local Wi-Fi network (STA mode). Other models and firmware versions are untested. Firmware ≥ 1.1.15 needs a per-device AES key (see the library README).
 
 ## Default keys
 
@@ -25,16 +25,24 @@ Actions are sent as *virtual remote-control button presses* (the `rt/wirelesscon
 | `6` | Love | R2+Y | stationary |
 | `p` | Locking Posture / prone | L2+A | stationary |
 | `pounce`, `jump`, `dance` | Pounce, Jump Forward, Dance | R1+X, R1+A, L1+B | move |
-| `walk`, `walk2`, `run` | Walking mode, keep walking (double tap), running mode | Start, Start ×2, L2+Start | move |
-| `stairs1`, `stairs2`, `endurance` | Stair modes 1/2, endurance mode | Right+Start, Left+Start, L1+Select | move |
 | `l` | Head light ON (light API) | – | freeze |
 | `ll` | Head light OFF (light API) | – | freeze |
 | `lll` | Searchlight switch | L2+Select | freeze |
-| `+` | Obstacle avoidance ON | X | freeze |
-| `-` | Obstacle avoidance OFF (long press) | Y | freeze |
-| `b` | Buzzer switch (3 taps) | F1 | freeze |
 
 Move-class actions use whole words on purpose, so they are not triggered by a typo. *Standing Mode* (Select) is commented out because it had no visible effect in testing.
+
+### All actions, including untested ones
+
+`ACTIONS` is exhaustive: it lists every remote combo and every Sport API action we know of. **Rows that are commented out have not yet been tested on our Go2 Air**; un-comment a row after testing it safely. They are shown dashed in the picture above:
+
+| Class | Not yet tested (commented out) |
+|---|---|
+| stationary | Balance stand, Stand up, Rise from sit, Content, Scrape, Wiggle hips, Dance 2, Pose, Body tilt (all Sport API) |
+| move | Walking mode, keep walking, running, stair modes 1/2, endurance (remote); Economic, Static walk, Trot run, Classic walk, Free walk, Cross step, Cross walk, One-sided step, Moon walk, Bound, Wallow, Lead follow, Free avoid (Sport API) |
+| risky | Front, left, right and back flip, Handstand, Walk upright / back stand, Stand out, Free jump (Sport API) |
+| freeze | Obstacle avoidance on/off, buzzer (remote); Auto recovery, Avoid mode, Speed level (Sport API) |
+
+**Sport API numbers depend on the dog's motion mode.** At start the script reads the mode once with the read-only `motion_switcher` CheckMode request (api 1001). In `normal` mode it uses the numbers from [unitree_webrtc_connect](https://github.com/legion1581/unitree_webrtc_connect/blob/master/unitree_webrtc_connect/constants.py) (e.g. BackFlip 1044); in `mcf` mode (firmware ≥ 1.1.7) those from Unitree's [unitree_sdk2](https://github.com/unitreerobotics/unitree_sdk2/blob/main/include/unitree/robot/go2/sport/sport_api.hpp) (e.g. BackFlip 2043). If the read fails, `MOTION_MODE_FALLBACK` is used. A Unitree reseller reports that handstand and hind-leg stand are [not available on the Go2 Air](https://forum.mybotshop.de/t/unitree-go2-go2-air-software-update/1470).
 
 **Changing keys:** the key is the first field of each row in `ACTIONS` (master values block). Any text without spaces or commas works, except the menu commands `m`, `q` and `t`. The script checks at start-up that keys are unique.
 
@@ -50,12 +58,13 @@ Rendered in a MuJoCo digital twin of the Go2 from joint motions recorded on a re
 
 ## Safety modes
 
-![Safety modes: move includes stationary includes freeze; 0 and 1 work in every mode](docs/safety_modes.png)
+![Safety modes: risky includes move includes stationary includes freeze; 0 and 1 work in every mode](docs/safety_modes.png)
 
 | Mode | What can be sent |
 |---|---|
-| `move` | Everything, including jumping, dancing and walking/running/stair modes (each asks for an extra `yes`) |
 | `stationary` (default) | Moves in place: the stationary rows above, plus everything in `freeze` (below) |
+| `move` | Jumping, dancing, walking modes and gaits, plus everything in `stationary` (each asks for an extra `yes`) |
+| `risky` | Everything, including flips, handstand and two-leg moves. **Locked** unless `ALLOW_RISKY = True`; each risky action asks you to type `FLIP`. Only on a large padded clear area. |
 | `freeze` | No body motion: head light, searchlight, obstacle avoidance on/off, buzzer |
 
 - **`0` = Damping is allowed in every mode.** It makes the dog lower itself and go limp.
@@ -79,15 +88,17 @@ pip install -r requirements.txt
 python3 go2_keyboard.py
 ```
 
+**Try it on the digital twin first:** with [unitree-go2air-digital-twin](https://github.com/emmalieker/unitree-go2air-digital-twin) next to this repo, start the twin (`mjpython go2_twin.py`) and run `./run_with_twin.sh`. Actions the twin does not simulate (flips, handstand, most gaits) are logged there as "not simulated".
+
 Put the robot and the laptop on the same Wi-Fi network and **close the Unitree app**, because the robot accepts only one WebRTC client at a time. The script finds the robot automatically. If that fails, set `ROBOT_IP` or `SERIAL_NUMBER` in the master values at the top of the script.
 
 ## Configuration
 
-Everything is set in the **MASTER VALUES** block at the top of `go2_keyboard.py`: connection, default mode, press and tap durations, sequence options, and the action table `(key, label, buttons, mode class, how, duration_s)`. `duration_s` is set from `MEASURED_FINISH_S`: the time from the button press until the dog stopped moving, measured on a Go2 Air (2 recordings per action, 20 Hz body state). Dance is provisional (15 s; the 12 s recording ended mid-dance). Unlisted actions keep the estimate in the table.
+Everything is set in the **MASTER VALUES** block at the top of `go2_keyboard.py`: connection, default mode, `ALLOW_RISKY` and its confirmation word, motion-mode read and fallback, Sport API numbers (`SPORT_ID`), press and tap durations, sequence options, and the action table `(key, label, buttons, mode class, how, duration_s)`. `duration_s` is set from `MEASURED_FINISH_S`: the time from the button press until the dog stopped moving, measured on a Go2 Air (2 recordings per action, 20 Hz body state). Dance is provisional (15 s; the 12 s recording ended mid-dance). Unlisted actions keep the estimate in the table.
 
 ## Author
 
-Emma L. D. Lieker, 2026-12-03, version 1.1.0
+Emma L. D. Lieker, 2026-12-09, version 1.2.0
 
 ## License and citation
 
