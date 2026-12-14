@@ -23,7 +23,6 @@ Actions are sent as *virtual remote-control button presses* (the `rt/wirelesscon
 | `4` | Shake Hands | R2+B | stationary |
 | `5` | Greet | L1+A | stationary |
 | `6` | Love | R2+Y | stationary |
-| `p` | Locking Posture / prone | L2+A | stationary |
 | `pounce`, `jump`, `dance` | Pounce, Jump Forward, Dance | R1+X, R1+A, L1+B | move |
 | `l` | Head light ON (light API) | – | freeze |
 | `ll` | Head light OFF (light API) | – | freeze |
@@ -40,7 +39,7 @@ Move-class actions use whole words on purpose, so they are not triggered by a ty
 | stationary | Balance stand, Stand up, Rise from sit, Content, Scrape, Wiggle hips, Dance 2, Pose, Body tilt (all Sport API) |
 | move | Walking mode, keep walking, running, stair modes 1/2, endurance (remote); Economic, Static walk, Trot run, Classic walk, Free walk, Cross step, Cross walk, One-sided step, Moon walk, Bound, Wallow, Lead follow, Free avoid (Sport API) |
 | risky | Front, left, right and back flip, Handstand, Walk upright / back stand, Stand out, Free jump (Sport API) |
-| freeze | Obstacle avoidance on/off, buzzer (remote); Auto recovery, Avoid mode, Speed level (Sport API) |
+| freeze | Obstacle avoidance on/off, buzzer (remote); Auto recovery, Avoid mode, Speed level (Sport API), LED colours white / red / yellow / blue / green / purple (`cw cr cy cb cg cp`, VUI 1007; the six status colours in the Go2 user manual) |
 
 **Sport API numbers depend on the dog's motion mode.** At start the script reads the mode once with the read-only `motion_switcher` CheckMode request (api 1001). In `normal` mode it uses the numbers from [unitree_webrtc_connect](https://github.com/legion1581/unitree_webrtc_connect/blob/master/unitree_webrtc_connect/constants.py) (e.g. BackFlip 1044); in `mcf` mode (firmware ≥ 1.1.7) those from Unitree's [unitree_sdk2](https://github.com/unitreerobotics/unitree_sdk2/blob/main/include/unitree/robot/go2/sport/sport_api.hpp) (e.g. BackFlip 2043). If the read fails, `MOTION_MODE_FALLBACK` is used. A Unitree reseller reports that handstand and hind-leg stand are [not available on the Go2 Air](https://forum.mybotshop.de/t/unitree-go2-go2-air-software-update/1470).
 
@@ -52,7 +51,7 @@ Rendered in a MuJoCo digital twin of the Go2 from joint motions recorded on a re
 
 <table>
 <tr><td align="center"><img src="docs/actions/damping.gif" height="120" alt="Damping (soft e-stop)"><br><code>0</code> Damping (soft e-stop)</td><td align="center"><img src="docs/actions/stand_up.gif" height="120" alt="Stand up / reset"><br><code>1</code> Stand up / reset</td><td align="center"><img src="docs/actions/sit_down.gif" height="120" alt="Sit Down"><br><code>2</code> Sit Down</td><td align="center"><img src="docs/actions/stretch.gif" height="120" alt="Stretch"><br><code>3</code> Stretch</td></tr>
-<tr><td align="center"><img src="docs/actions/shake_hands.gif" height="120" alt="Shake Hands"><br><code>4</code> Shake Hands</td><td align="center"><img src="docs/actions/greet.gif" height="120" alt="Greet"><br><code>5</code> Greet</td><td align="center"><img src="docs/actions/love.gif" height="120" alt="Love"><br><code>6</code> Love</td><td align="center"><img src="docs/actions/lock_posture.gif" height="120" alt="Locking posture"><br><code>p</code> Locking posture</td></tr>
+<tr><td align="center"><img src="docs/actions/shake_hands.gif" height="120" alt="Shake Hands"><br><code>4</code> Shake Hands</td><td align="center"><img src="docs/actions/greet.gif" height="120" alt="Greet"><br><code>5</code> Greet</td><td align="center"><img src="docs/actions/love.gif" height="120" alt="Love"><br><code>6</code> Love</td></tr>
 <tr><td align="center"><img src="docs/actions/pounce.gif" height="120" alt="Pounce"><br><code>pounce</code> Pounce</td><td align="center"><img src="docs/actions/jump_forward.gif" height="120" alt="Jump Forward"><br><code>jump</code> Jump Forward</td><td align="center"><img src="docs/actions/dance.gif" height="120" alt="Dance"><br><code>dance</code> Dance</td></tr>
 </table>
 
@@ -75,7 +74,7 @@ Rendered in a MuJoCo digital twin of the Go2 from joint motions recorded on a re
 
 - **One action:** type its key, e.g. `4`.
 - **Sequences:** type several keys separated by spaces or commas, e.g. `1 4 2 6`. The whole sequence is checked first: if any key is unknown or blocked in the current mode, nothing is sent. You confirm the sequence with `yes`, and after each action the script waits that action's `duration_s` before starting the next. Ctrl+C aborts.
-- **Held postures:** Sit Down and Locking Posture keep the dog in that posture. In a sequence, the stand-up action from `RETURN_ACTION` (default: Reset / Stand up from a fall, L2+X) is inserted automatically after them.
+- **Held postures:** Sit Down keeps the dog in that posture. In a sequence, the stand-up action from `RETURN_ACTION` (default: Reset / Stand up from a fall, L2+X) is inserted automatically after it. Locking Posture (L2+A) was removed in 1.3.1: it did nothing visible on our Go2 Air.
 - **Timing one action:** `t KEY` (e.g. `t 4`) sends the action and measures how long the dog takes until you press Enter, so you can set its `duration_s`.
 - On exit or Ctrl+C, the script sends neutral frames (no buttons) before it disconnects.
 - Every message sent is logged with timestamps to `logs/` (git-ignored).
@@ -88,7 +87,7 @@ pip install -r requirements.txt
 python3 go2_keyboard.py
 ```
 
-**Try it on the digital twin first:** with [unitree-go2air-digital-twin](https://github.com/emmalieker/unitree-go2air-digital-twin) next to this repo, start the twin (`mjpython go2_twin.py`) and run `./run_with_twin.sh`. Actions the twin does not simulate (flips, handstand, most gaits) are logged there as "not simulated".
+**Try it on the digital twin first:** with [unitree-go2air-digital-twin](https://github.com/emmalieker/unitree-go2air-digital-twin) next to this repo, run `python run_with_twin.py` with your venv's Python (macOS and Windows; it starts the twin if none is running). Actions the twin does not simulate (flips, handstand, most gaits) are logged there as "not simulated".
 
 Put the robot and the laptop on the same Wi-Fi network and **close the Unitree app**, because the robot accepts only one WebRTC client at a time. The script finds the robot automatically. If that fails, set `ROBOT_IP` or `SERIAL_NUMBER` in the master values at the top of the script.
 
@@ -98,7 +97,11 @@ Everything is set in the **MASTER VALUES** block at the top of `go2_keyboard.py`
 
 ## Author
 
-Emma L. D. Lieker, 2026-12-09, version 1.2.0
+Emma L. D. Lieker, 2026-12-11, version 1.3.1
+
+## Acknowledgements
+
+Thanks to ARAYA Inc., Tokyo, Japan, for letting me use their Unitree Go2 Air to develop and test these scripts.
 
 ## License and citation
 
