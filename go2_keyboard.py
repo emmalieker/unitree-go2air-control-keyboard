@@ -29,7 +29,9 @@ How it works
   - Everything sent is logged with timestamps in LOG_DIR.
 
 ACTIONS is exhaustive: every remote combo and Sport API action we know of.
-Rows that are commented out have NOT been tested on our Go2 Air (firmware V1.1.11).
+Rows that are commented out have NOT been tested on our Go2 Air (firmware V1.1.11),
+except Standing Mode (Select) and Locking Posture / prone (L2+A): both were tested
+and do nothing visible on our Air, so they are commented out as well.
 Not yet tested on our Go2 Air (update after testing on a padded, clear area):
   move   : Keep Walking (double tap), Running, Stair Climbing 1 and 2, Endurance,
            Walk unlock (Start), and the API gaits (Economic, Static walk, Trot run,
@@ -39,7 +41,8 @@ Not yet tested on our Go2 Air (update after testing on a padded, clear area):
            Wiggle hips, Dance 2, Pose, Body tilt (Euler)
   risky  : Front flip, Left flip, Right flip, Back flip, Handstand,
            Walk upright / back stand, Stand out, Free jump
-  freeze : Avoidance on/off, Buzzer, Auto recovery, Avoid mode, Speed level
+  freeze : Avoidance on/off, Buzzer, Auto recovery, Avoid mode, Speed level,
+           LED colours (white, red, yellow, blue, green, purple; VUI 1007)
 Sources for the Sport API numbers:
   https://github.com/unitreerobotics/unitree_sdk2/blob/main/include/unitree/robot/go2/sport/sport_api.hpp
   https://github.com/legion1581/unitree_webrtc_connect/blob/master/unitree_webrtc_connect/constants.py
@@ -53,7 +56,7 @@ Requires: pip install -r requirements.txt   (macOS: brew install portaudio first
 Run:      python3 go2_keyboard.py
 Twin:     ./run_with_twin.sh   (start the twin first: mjpython go2_twin.py)
 
-Author: Emma L. D. Lieker, 2026-12-09, Version 1.2.0
+Author: Emma L. D. Lieker, 2026-12-09 (1.3.1: 2026-12-11), Version 1.3.1
 """
 
 # =============================================================================
@@ -80,7 +83,7 @@ MEASURED_FINISH_S = {
     "Sit Down":                     1.2,
     "Reset / Stand up from a fall": 1.2,
     "DAMPING - soft emergency stop": 1.5,
-    "Locking Posture / prone":      0.3,   # barely moves on the Air
+    # "Locking Posture / prone":      0.3,   # barely moves on the Air  # REMOVED 2026-12-11: no visible effect on our Go2 Air
     "Stretch":                      3.8,
     "Shake Hands":                  4.5,
     "Love":                         5.9,
@@ -100,6 +103,7 @@ SEND_HZ        = 20                      # frames per second (real remote ~20 Hz
 NEUTRAL_LEAD_S = 0.3                     # neutral frames before an action
 NEUTRAL_TAIL_S = 0.5                     # neutral frames after an action
 LIGHT_ON_LEVEL = 10                      # 0..10 for the light-API actions
+LED_TIME_S     = 10                      # seconds an LED colour stays on (VUI 1007 "time")
 
 # Sport API name -> number in each motion mode (None = not in that mode's list).
 # normal = unitree_webrtc_connect SPORT_CMD; mcf = unitree_sdk2 / SPORT_CMD_MCF.
@@ -128,7 +132,7 @@ SPORT_ID = {
 #             Edit freely - the menu, sequences and timing all use these keys.
 #   buttons : list of names from KEYS_BITMAP ([] for API actions)
 #   class   : "always" (allowed in every mode) | "stationary" | "move" | "risky" | "freeze"
-#   how     : "press" | "long" | "taps:N" | "light:LEVEL" | "api:<SPORT_ID name>"
+#   how     : "press" | "long" | "taps:N" | "light:LEVEL" | "led:<colour>" | "api:<SPORT_ID name>"
 #   duration_s : how long the dog needs to FINISH the action after the press ends.
 #                In a sequence the next action starts after this time.
 #                None = not measured yet (UNMEASURED_WAIT_S is used).
@@ -144,7 +148,7 @@ ACTIONS = [
     ("4",         "Shake Hands",                    ["R2", "B"],        "stationary", "press",  4.0),
     ("5",         "Greet",                          ["L1", "A"],        "stationary", "press",  7.0),
     ("6",         "Love",                           ["R2", "Y"],        "stationary", "press",  5.5),
-    ("p",         "Locking Posture / prone",        ["L2", "A"],        "stationary", "press",  1.0),
+    # ("p",         "Locking Posture / prone",        ["L2", "A"],        "stationary", "press",  1.0),  # tested: no visible effect on our Air (removed 2026-12-11)
     # ("s",       "Standing Mode",                  ["Select"],         "stationary", "press",  1.5),  # tested 2026-11-27: no visible effect
     # ("bal",     "Balance stand (API)",            [],                 "stationary", "api:BalanceStand", None),
     # ("up",      "Stand up (API)",                 [],                 "stationary", "api:StandUp",      None),
@@ -191,6 +195,14 @@ ACTIONS = [
     ("l",         "Head light ON (API)",            [],                 "freeze",     f"light:{LIGHT_ON_LEVEL}", 0.3),
     ("ll",        "Head light OFF (API)",           [],                 "freeze",     "light:0", 0.3),
     ("lll",       "Searchlight switch",             ["L2", "Select"],   "freeze",     "press",  0.5),
+    # LED colours: the six the Go2 manual uses as status lights (cyan is in the library's list, not in
+    # the manual). Colour request VUI 1007 as in unitree_webrtc_connect VUI_COLOR. No body motion.
+    # ("cw",      "LED white",                      [],                 "freeze",     "led:white",  0.3),
+    # ("cr",      "LED red",                        [],                 "freeze",     "led:red",    0.3),
+    # ("cy",      "LED yellow",                     [],                 "freeze",     "led:yellow", 0.3),
+    # ("cb",      "LED blue",                       [],                 "freeze",     "led:blue",   0.3),
+    # ("cg",      "LED green",                      [],                 "freeze",     "led:green",  0.3),
+    # ("cp",      "LED purple",                     [],                 "freeze",     "led:purple", 0.3),
     # ("+",       "Avoidance ON",                   ["X"],              "freeze",     "press",  0.5),
     # ("-",       "Avoidance OFF (long press)",     ["Y"],              "freeze",     "long",   0.5),
     # ("b",       "Buzzer switch (3 taps)",         ["F1"],             "freeze",     "taps:3", 1.0),
@@ -210,13 +222,14 @@ API_PARAMS     = {"Euler": {"x": 0.0, "y": 0.0, "z": 0.0}, "SpeedLevel": {"data"
 # Actions that leave the dog in a HELD posture: in a sequence, the named action
 # is inserted automatically before the next step so the dog stands up again.
 # Tested 2026-11-27: Standing Mode does NOT stand the dog up from sitting;
-# Stand up from a fall (L2+X) does. Locking Posture is assumed to behave the same.
+# Stand up from a fall (L2+X) does.
 RETURN_ACTION  = {"Sit Down": "Reset / Stand up from a fall",
-                  "Locking Posture / prone": "Reset / Stand up from a fall"}
+                  # "Locking Posture / prone": "Reset / Stand up from a fall",  # REMOVED 2026-12-11
+                  }
 
 MODE_TEXT = {
-    "stationary": "Moves IN PLACE only: stand up, sit, stretch, shake hands, greet, love, "
-                  "lie down. No walking, jumping or dancing. The body and legs WILL move.",
+    "stationary": "Moves IN PLACE only: stand up, sit, stretch, shake hands, greet, love. "
+                  "No walking, jumping or dancing. The body and legs WILL move.",
     "move":       "Pounce, Jump Forward, Dance, walking/running modes and gaits, plus "
                   "everything in stationary and freeze. The dog can leave its spot. Use only "
                   "in a large clear area. Each of these asks for an extra 'yes'.",
@@ -354,6 +367,11 @@ class Sender:
         self._log(_TOPIC_VUI, req, note)
         await asyncio.wait_for(self.ps.publish_request_new(_TOPIC_VUI, req), timeout=5)
 
+    async def led(self, colour, note):
+        req = {"api_id": 1007, "parameter": {"color": colour, "time": LED_TIME_S}}
+        self._log(_TOPIC_VUI, req, note)
+        await asyncio.wait_for(self.ps.publish_request_new(_TOPIC_VUI, req), timeout=5)
+
     async def api(self, name, note):
         api_id = sport_id(name)
         if api_id is None:
@@ -377,6 +395,8 @@ class Sender:
     async def run(self, label, buttons, how):
         if how.startswith("light:"):
             return await self.light(int(how.split(":")[1]), label)
+        if how.startswith("led:"):
+            return await self.led(how[4:], label)
         if how.startswith("api:"):
             return await self.api(how[4:], label)
         mask = keys_mask(buttons)
