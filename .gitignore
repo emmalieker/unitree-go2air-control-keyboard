@@ -9,3 +9,6 @@ venv/
 # original video (the README uses the GIF)
 *.MOV
 *.mov
+
+# dev-only helper scripts, never published
+Misc/
