@@ -32,14 +32,16 @@ ACTIONS is exhaustive: every remote combo and Sport API action we know of.
 Rows that are commented out have NOT been tested on our Go2 Air (firmware V1.1.11),
 except Standing Mode (Select) and Locking Posture / prone (L2+A): both were tested
 and do nothing visible on our Air, so they are commented out as well.
+Tested and working on our Go2 Air (2026-12-18, normal mode): Scrape, Wiggle hips (stationary),
+Wallow / roll over, Front flip (risky). Left/right/back flip and Handstand did nothing.
 Not yet tested on our Go2 Air (update after testing on a padded, clear area):
   move   : Keep Walking (double tap), Running, Stair Climbing 1 and 2, Endurance,
            Walk unlock (Start), and the API gaits (Economic, Static walk, Trot run,
            Classic walk, Free walk, Cross step, Cross walk, One-sided step,
-           Moon walk, Bound, Wallow, Lead follow, Free avoid)
-  stationary (API): Balance stand, Stand up, Rise from sit, Content, Scrape,
-           Wiggle hips, Dance 2, Pose, Body tilt (Euler)
-  risky  : Front flip, Left flip, Right flip, Back flip, Handstand,
+           Moon walk, Bound, Lead follow, Free avoid)
+  stationary (API): Balance stand, Stand up, Rise from sit, Content,
+           Dance 2, Pose, Body tilt (Euler)
+  risky  : Left flip, Right flip, Back flip, Handstand,
            Walk upright / back stand, Stand out, Free jump
   freeze : Avoidance on/off, Buzzer, Auto recovery, Avoid mode, Speed level,
            LED colours (white, red, yellow, blue, green, purple; VUI 1007)
@@ -56,7 +58,7 @@ Requires: pip install -r requirements.txt   (macOS: brew install portaudio first
 Run:      python3 go2_keyboard.py
 Twin:     ./run_with_twin.sh   (start the twin first: mjpython go2_twin.py)
 
-Author: Emma L. D. Lieker, 2026-12-09 (1.3.1: 2026-12-11), Version 1.3.1
+Author: Emma L. D. Lieker, 2026-12-09 (1.3.1: 2026-12-11; 1.3.2: 2026-12-22, 1.4.0: 2026-12-22), Version 1.4.0
 """
 
 # =============================================================================
@@ -84,13 +86,17 @@ MEASURED_FINISH_S = {
     "Reset / Stand up from a fall": 1.2,
     "DAMPING - soft emergency stop": 1.5,
     # "Locking Posture / prone":      0.3,   # barely moves on the Air  # REMOVED 2026-12-11: no visible effect on our Go2 Air
-    "Stretch":                      3.8,
+    "Stretch":                      3.9,
     "Shake Hands":                  4.5,
     "Love":                         5.9,
     "Greet":                        6.7,
     "Pounce":                       3.9,
     "Jump Forward":                 4.9,
-    "Dance":                       15.0,   # PROVISIONAL: still moving when the 12 s recording ended
+    "Dance":                       16.5,   # 2026-12-18 20 s recording (old 12 s takes were cut)
+    "Scrape (API)":                 7.1,
+    "Wiggle hips (API)":            5.8,
+    "Wallow / roll over (API)":     5.5,
+    "Front flip":                   3.8,
 }
 CONFIRM_SEQUENCE = True                  # 'yes' before running a sequence of 2+ actions
 MAX_SEQUENCE   = 20                      # longest allowed sequence
@@ -154,8 +160,8 @@ ACTIONS = [
     # ("up",      "Stand up (API)",                 [],                 "stationary", "api:StandUp",      None),
     # ("rise",    "Rise from sit (API)",            [],                 "stationary", "api:RiseSit",      None),
     # ("content", "Content (API)",                  [],                 "stationary", "api:Content",      None),
-    # ("scrape",  "Scrape (API)",                   [],                 "stationary", "api:Scrape",       None),
-    # ("wiggle",  "Wiggle hips (API)",              [],                 "stationary", "api:WiggleHips",   None),
+    ("scrape",    "Scrape (API)",                   [],                 "stationary", "api:Scrape",       None),  # worked 2026-12-18
+    ("wiggle",    "Wiggle hips (API)",              [],                 "stationary", "api:WiggleHips",   None),  # worked 2026-12-18
     # ("dance2",  "Dance 2 (API)",                  [],                 "stationary", "api:Dance2",       None),
     # ("pose",    "Pose mode (exit: StopMove)",     [],                 "stationary", "api:Pose",         None),
     # ("euler",   "Body tilt (API, level pose)",    [],                 "stationary", "api:Euler",        None),
@@ -179,11 +185,11 @@ ACTIONS = [
     # ("oneside",   "One-sided step (API, normal)",   [],                 "move",       "api:OnesidedStep", None),
     # ("moonwalk",  "Moon walk (API, normal)",        [],                 "move",       "api:MoonWalk",     None),
     # ("bound",     "Bound gait (API)",               [],                 "move",       "api:Bound",        None),
-    # ("wallow",    "Wallow / roll over (API)",       [],                 "move",       "api:Wallow",       None),
     # ("lead",      "Lead follow (API)",              [],                 "move",       "api:LeadFollow",   None),
     # ("freeavoid", "Free avoid (API, mcf)",          [],                 "move",       "api:FreeAvoid",    None),
     # --- risky: needs ALLOW_RISKY = True and the typed word; padded area only -----
-    # ("frontflip", "Front flip",                     [],                 "risky",      "api:FrontFlip",    None),
+    ("wallow",    "Wallow / roll over (API)",       [],                 "risky",      "api:Wallow",       None),  # worked 2026-12-18
+    ("frontflip", "Front flip",                     [],                 "risky",      "api:FrontFlip",    None),  # worked 2026-12-18
     # ("leftflip",  "Left flip",                      [],                 "risky",      "api:LeftFlip",     None),
     # ("rightflip", "Right flip (normal only)",       [],                 "risky",      "api:RightFlip",    None),
     # ("backflip",  "Back flip",                      [],                 "risky",      "api:BackFlip",     None),
